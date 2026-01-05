@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PokeGuess Ultra Master</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --pk-red: #ff1f1f; --pk-blue: #0075be; --pk-yellow: #ffcb05;
+            --bg-grad: linear-gradient(135deg, #ed213a, #93291e); /* แดงสไตล์ Pokeball */
+        }
+
+        body {
+            font-family: 'Prompt', sans-serif; background: var(--bg-grad);
+            margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh;
+        }
+
+        .game-card {
+            background: rgba(255, 255, 255, 0.98); width: 95%; max-width: 500px;
+            padding: 25px; border-radius: 30px; box-shadow: 0 20px 50px rgba(0,0,0,0.4); text-align: center;
+            position: relative;
+        }
+
+        /* Stats & Back Button */
+        .header-box { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .back-btn { background: #eee; border: none; padding: 8px 15px; border-radius: 15px; cursor: pointer; font-weight: 600; font-size: 0.8rem; transition: 0.3s; }
+        .back-btn:hover { background: #ddd; color: var(--pk-red); }
+        .stat-badge { background: #f0f2f5; padding: 5px 15px; border-radius: 20px; font-weight: 600; font-size: 0.9rem; }
+
+        /* Display Area */
+        .image-container {
+            position: relative; width: 230px; height: 230px; margin: 0 auto 20px;
+            background: #fff; border-radius: 20px; border: 4px solid #f0f0f0;
+            display: flex; align-items: center; justify-content: center; overflow: hidden;
+        }
+
+        #pokemon-img { width: 90%; height: 90%; object-fit: contain; transition: 0.5s ease; }
+        .shadow { filter: brightness(0); }
+        .reveal { filter: brightness(1) !important; transform: scale(1.1) !important; }
+        .zoom-mode { transform: scale(2.5); filter: brightness(0.8); } /* ซูมให้เห็นแค่บางส่วน */
+
+        /* UI Elements */
+        #hangman-word { font-size: 1.8rem; letter-spacing: 6px; margin-bottom: 15px; font-weight: bold; color: var(--pk-blue); }
+        .choices-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .keyboard-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        
+        .btn {
+            padding: 12px; border: 2px solid #eee; border-radius: 12px;
+            background: white; font-weight: 600; cursor: pointer; transition: 0.2s;
+        }
+        .btn:hover:not(:disabled) { border-color: var(--pk-blue); transform: translateY(-2px); }
+        .btn.correct { background: #4caf50 !important; color: white; border-color: #4caf50; }
+        .btn.wrong { background: #f44336 !important; color: white; border-color: #f44336; }
+        
+        #next-btn { 
+            width: 100%; margin-top: 20px; background: var(--pk-yellow); 
+            border: none; padding: 15px; border-radius: 15px; display: none; 
+            font-size: 1.1rem; cursor: pointer; font-weight: bold; box-shadow: 0 4px 0 #d4a017;
+        }
+        #next-btn:active { transform: translateY(3px); box-shadow: none; }
+
+        .tiles-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+        }
+        .tile { background: var(--pk-blue); cursor: pointer; border: 0.5px solid rgba(255,255,255,0.1); }
+        .tile.hidden { opacity: 0; pointer-events: none; }
+
+        .hidden { display: none; }
+        .mode-menu button {
+            width: 100%; margin-bottom: 12px; padding: 15px; border-radius: 15px;
+            border: 2px solid #eee; background: white; font-size: 1rem; font-weight: bold;
+            cursor: pointer; transition: 0.3s; text-align: left; display: flex; justify-content: space-between;
+        }
+        .mode-menu button:hover { background: #f0f7ff; border-color: var(--pk-blue); }
+        .mode-menu button span { color: var(--pk-blue); }
+    </style>
+</head>
+<body>
+
+<div class="game-card">
+    <div class="header-box">
+        <button id="back-btn" class="back-btn hidden" onclick="backToMenu()">◀ ย้อนกลับ</button>
+        <div class="stat-badge">Score: <span id="score">0</span></div>
+        <div class="stat-badge">High: <span id="highscore">0</span></div>
+    </div>
+
+    <div id="mode-menu" class="mode-menu">
+        <h2 style="color:var(--pk-red)">PokeGuess Ultra</h2>
+        <button onclick="startGame('shadow')">🌑 โหมดทายเงา <span>+10</span></button>
+        <button onclick="startGame('tiles')">🧩 โหมดเปิดแผ่นป้าย <span>+10</span></button>
+        <button onclick="startGame('zoom')">🔍 โหมดซูม (Zoom) <span>+15</span></button>
+        <button onclick="startGame('hangman')">🔠 โหมด Hangman <span>+20</span></button>
+    </div>
+
+    <div id="play-area" class="hidden">
+        <div class="image-container">
+            <img id="pokemon-img" src="">
+            <div id="tiles-grid" class="tiles-overlay hidden"></div>
+        </div>
+
+        <div id="hangman-word" class="hidden"></div>
+        <div id="input-area"></div>
+
+        <button id="next-btn" onclick="loadNewQuestion()">ตัวต่อไป ➔</button>
+    </div>
+</div>
+
+<script>
+    let currentPokemon = null;
+    let score = 0;
+    let highscore = localStorage.getItem('pokeHighScore') || 0;
+    let gameMode = '';
+    let canGuess = true;
+    let guessedLetters = [];
+
+    document.getElementById('highscore').innerText = highscore;
+
+    function backToMenu() {
+        document.getElementById('mode-menu').classList.remove('hidden');
+        document.getElementById('play-area').classList.add('hidden');
+        document.getElementById('back-btn').classList.add('hidden');
+    }
+
+    async function startGame(mode) {
+        gameMode = mode;
+        document.getElementById('mode-menu').classList.add('hidden');
+        document.getElementById('play-area').classList.remove('hidden');
+        document.getElementById('back-btn').classList.remove('hidden');
+        loadNewQuestion();
+    }
+
+    async function fetchPokemon() {
+        const id = Math.floor(Math.random() * 1010) + 1;
+        const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
+        const data = await res.json();
+        const name = data.name.toUpperCase().split('-')[0]; // ตัดชื่อยาวๆ เช่น -mega
+        return { name, img: data.sprites.other['official-artwork'].front_default };
+    }
+
+    async function loadNewQuestion() {
+        canGuess = true;
+        guessedLetters = [];
+        document.getElementById('next-btn').style.display = 'none';
+        document.getElementById('input-area').innerHTML = 'กำลังเรียกโปเกมอน...';
+        document.getElementById('hangman-word').classList.add('hidden');
+        document.getElementById('tiles-grid').classList.add('hidden');
+
+        currentPokemon = await fetchPokemon();
+        const img = document.getElementById('pokemon-img');
+        img.src = currentPokemon.img;
+        
+        // Setup Mode UI
+        if (gameMode === 'shadow') {
+            img.className = 'shadow';
+            setupChoices();
+        } else if (gameMode === 'tiles') {
+            img.className = 'reveal';
+            setupTiles();
+            setupChoices();
+        } else if (gameMode === 'zoom') {
+            img.className = 'zoom-mode';
+            // สุ่มตำแหน่งซูม
+            img.style.objectPosition = `${Math.random()*100}% ${Math.random()*100}%`;
+            setupChoices();
+        } else if (gameMode === 'hangman') {
+            img.className = 'shadow';
+            setupHangman();
+        }
+    }
+
+    async function setupChoices() {
+        let choices = [currentPokemon.name];
+        while(choices.length < 4) {
+            const p = await fetchPokemon();
+            if(!choices.includes(p.name)) choices.push(p.name);
+        }
+        choices.sort(() => Math.random() - 0.5);
+
+        const container = document.getElementById('input-area');
+        container.className = 'choices-grid';
+        container.innerHTML = '';
+        choices.forEach(name => {
+            const btn = document.createElement('button');
+            btn.className = 'btn';
+            btn.innerText = name;
+            btn.onclick = () => checkChoice(name, btn);
+            container.appendChild(btn);
+        });
+    }
+
+    function setupTiles() {
+        const grid = document.getElementById('tiles-grid');
+        grid.classList.remove('hidden');
+        grid.innerHTML = '';
+        for(let i=0; i<16; i++) {
+            const t = document.createElement('div');
+            t.className = 'tile';
+            t.onclick = () => t.classList.add('hidden');
+            grid.appendChild(t);
+        }
+    }
+
+    function setupHangman() {
+        const wordEl = document.getElementById('hangman-word');
+        wordEl.classList.remove('hidden');
+        updateHangmanUI();
+
+        const container = document.getElementById('input-area');
+        container.className = 'keyboard-grid';
+        container.innerHTML = '';
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split('').forEach(l => {
+            const btn = document.createElement('button');
+            btn.className = 'btn';
+            btn.style.padding = "10px 0"; btn.style.fontSize = "0.7rem";
+            btn.innerText = l;
+            btn.onclick = () => guessLetter(l, btn);
+            container.appendChild(btn);
+        });
+    }
+
+    function updateHangmanUI() {
+        const display = currentPokemon.name.split('').map(l => guessedLetters.includes(l) ? l : '_').join('');
+        document.getElementById('hangman-word').innerText = display;
+        if(!display.includes('_')) win();
+    }
+
+    function guessLetter(l, btn) {
+        if(!canGuess) return;
+        btn.disabled = true;
+        if(currentPokemon.name.includes(l)) {
+            guessedLetters.push(l);
+            btn.style.background = '#4caf50'; btn.style.color = 'white';
+            updateHangmanUI();
+        } else {
+            btn.style.background = '#ddd';
+        }
+    }
+
+    function checkChoice(selected, btn) {
+        if(!canGuess) return;
+        if(selected === currentPokemon.name) {
+            btn.classList.add('correct');
+            win();
+        } else {
+            btn.classList.add('wrong');
+            canGuess = false;
+            revealAll();
+        }
+    }
+
+    function win() {
+        canGuess = false;
+        let points = 10;
+        if(gameMode === 'zoom') points = 15;
+        if(gameMode === 'hangman') points = 20;
+        score += points;
+        updateScore();
+        confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        revealAll();
+    }
+
+    function revealAll() {
+        const img = document.getElementById('pokemon-img');
+        img.className = 'reveal';
+        img.style.objectPosition = 'center';
+        document.getElementById('tiles-grid').classList.add('hidden');
+        document.getElementById('next-btn').style.display = 'block';
+        if(gameMode === 'hangman') document.getElementById('hangman-word').innerText = currentPokemon.name;
+    }
+
+    function updateScore() {
+        document.getElementById('score').innerText = score;
+        if(score > highscore) {
+            highscore = score;
+            localStorage.setItem('pokeHighScore', highscore);
+            document.getElementById('highscore').innerText = highscore;
+        }
+    }
+</script>
+
+</body>
+</html>

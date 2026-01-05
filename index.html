@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pokemon Monopoly: Elemental Master (Crown Edition)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #0f172a; --card-bg: #1e293b;
+        --accent: #6366f1; --danger: #f43f5e; --success: #10b981; --warning: #f59e0b;
+      }
+      body {
+        font-family: "Kanit", sans-serif; background: var(--bg); color: #f1f5f9;
+        margin: 0; display: flex; height: 100vh; overflow: hidden;
+      }
+      .game-layout { display: flex; width: 100vw; height: 100vh; padding: 20px; gap: 20px; box-sizing: border-box; }
+      .board-side {
+        flex: 0 0 650px; display: grid; grid-template-columns: repeat(8, 1fr);
+        grid-template-rows: repeat(8, 1fr); gap: 6px;
+        background: #020617; padding: 12px; border-radius: 20px;
+        box-shadow: 0 0 30px rgba(0,0,0,0.5);
+      }
+      .tile {
+        background: #f8fafc; color: #1e293b; border-radius: 10px; position: relative;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        font-size: 10px; font-weight: 600; text-align: center; border-bottom: 4px solid #cbd5e1;
+      }
+      .tile.start { background: #6366f1; color: white; border-color: #4338ca; }
+      .tile.wild { background: #dcfce7; }
+      .tile.gym { background: #fee2e2; }
+      .tile.rocket { background: #1e293b; color: white; border-color: #ef4444; }
+      .tile.legendary { background: #fef9c3; }
+      .tile.egg { background: #fffbeb; border: 2px dashed #f59e0b; }
+      
+      .btn-modal {
+        background: linear-gradient(180deg, #6366f1 0%, #4f46e5 100%);
+        color: white; padding: 12px 20px; border-radius: 12px; border: none;
+        font-family: "Kanit"; font-weight: 600; cursor: pointer;
+        box-shadow: 0 4px 0 #3730a3, 0 8px 15px rgba(0,0,0,0.3);
+        transition: all 0.1s; width: 100%; margin: 6px 0;
+      }
+      .btn-modal:active { transform: translateY(3px); box-shadow: 0 1px 0 #3730a3; }
+      .btn-modal.btn-secondary { background: linear-gradient(180deg, #64748b 0%, #475569 100%); box-shadow: 0 4px 0 #1e293b; }
+      
+      .type-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; color: white; text-transform: uppercase; margin-bottom: 4px; display: inline-block; }
+      .type-fire { background: #ef4444; } .type-water { background: #3b82f6; } .type-grass { background: #22c55e; }
+      .type-electric { background: #eab308; } .type-normal { background: #94a3b8; }
+      
+      .dash-side { flex: 1; display: flex; flex-direction: column; gap: 15px; }
+      .p-box { background: var(--card-bg); padding: 15px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.1); position: relative; }
+      .p-box.active { border-color: var(--accent); box-shadow: 0 0 20px rgba(99,102,241,0.3); }
+      .crown-tag { position: absolute; top: -10px; right: -5px; font-size: 24px; filter: drop-shadow(0 0 5px gold); animation: bounce 1s infinite alternate; }
+      @keyframes bounce { from { transform: translateY(0) rotate(10deg); } to { transform: translateY(-5px) rotate(-10deg); } }
+
+      .piece { width: 38px; height: 38px; transition: 0.3s; }
+      .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 2000; align-items: center; justify-content: center; backdrop-filter: blur(8px); }
+      .modal { background: #1e293b; padding: 30px; border-radius: 28px; width: 420px; text-align: center; border: 1px solid rgba(255,255,255,0.1); }
+      .hp-bar { width: 100%; height: 8px; background: #0f172a; border-radius: 4px; overflow: hidden; margin: 10px 0; }
+      .hp-fill { height: 100%; background: #10b981; transition: 0.3s; }
+      .battle-msg { font-size: 18px; font-weight: 600; color: #fbbf24; height: 30px; }
+    </style>
+  </head>
+  <body>
+    <div class="game-layout">
+      <div id="board" class="board-side"></div>
+      <div class="dash-side">
+        <div id="player-status" style="display:grid; grid-template-columns: 1fr; gap:10px"></div>
+        <div style="background:var(--card-bg); padding:20px; border-radius:24px; text-align:center">
+          <div style="font-size:12px; opacity:0.6; margin-bottom:5px">GOAL: 💰200 หรือ ⚔️ชนะ 20 ครั้ง</div>
+          <div id="dice-visual" style="font-size: 36px; margin-bottom: 10px">🎲</div>
+          <button id="roll-btn" class="btn-modal" onclick="handleTurn()">ทอยเต๋า</button>
+        </div>
+      </div>
+    </div>
+    <div id="overlay" class="overlay"><div id="modal" class="modal"></div></div>
+
+    <script>
+      const tileData = [
+        { name: "START", type: "start" }, { name: "ป่าหญ้า", type: "wild" }, { name: "ไข่", type: "egg" }, { name: "ป่าหญ้า", type: "wild" },
+        { name: "ป่าหญ้า", type: "wild" }, { name: "ไข่", type: "egg" }, { name: "ป่าหญ้า", type: "wild" }, { name: "เมือง A", type: "town" },
+        { name: "ป่าลึก", type: "wild" }, { name: "ป่าลึก", type: "wild" }, { name: "ยิมลึกลับ", type: "gym" }, { name: "ไข่", type: "egg" },
+        { name: "ROCKET", type: "rocket" }, { name: "เมือง B", type: "town" }, { name: "ถ้ำมืด", type: "wild" }, { name: "ถ้ำมืด", type: "wild" },
+        { name: "วิหารเทพ", type: "legendary" }, { name: "กับดัก", type: "trap" }, { name: "ยิมน้ำ", type: "gym" }, { name: "หาดทราย", type: "wild" },
+        { name: "ไข่", type: "egg" }, { name: "เกาะลึกลับ", type: "legendary" }, { name: "ยิมไฟฟ้า", type: "gym" }, { name: "เมือง C", type: "town" },
+        { name: "วิหารทอง", type: "legendary" }, { name: "ROCKET", type: "rocket" }, { name: "ยิมมังกร", type: "gym" }, { name: "กับดัก", type: "trap" }
+      ];
+
+      const typeChart = { fire: { grass: 1.5, water: 0.5, fire: 0.5 }, water: { fire: 1.5, grass: 0.5, water: 0.5 }, grass: { water: 1.5, fire: 0.5, grass: 0.5 }, electric: { water: 1.5, grass: 1, electric: 0.5 }, normal: { normal: 1 } };
+
+      const cardPool = [
+        { name: "💰 Amulet Coin", action: p => p.coins += 15 },
+        { name: "🍬 Rare Candy", action: p => p.pkm.forEach(m => m.pwr += 5) },
+        { name: "⚖️ Judge", action: p => {
+            players.forEach(pl => { if(pl.cards.length > 0) { const k = pl.cards[Math.floor(Math.random()*pl.cards.length)]; pl.cards = [k]; } });
+            for(let i=0; i<2; i++) drawCard(p);
+        }},
+        { name: "🌪️ ปล่อยโปเกม่อน", action: p => {
+            players.forEach(pl => { if(pl.id !== p.id && pl.pkm.length > 0) { pl.pkm.splice(Math.floor(Math.random()*pl.pkm.length), 1); } });
+        }},
+        { name: "🏙️ การเจริญเติบโต", action: p => { drawCard(p); drawCard(p); } },
+        { name: "🧪 วิจัยศาสตราจารย์", action: p => { p.cards = []; for(let i=0; i<7; i++) drawCard(p); } },
+        { name: "🌀 Abra TP", action: p => { p.pos = Math.floor(Math.random()*28); } },
+        { name: "🕵️ ขโมยเงิน 10", target: true, action: (p, t) => { const amt = Math.min(t.coins, 10); t.coins -= amt; p.coins += amt; } },
+        { name: "🌲 หลงทางในป่า", action: p => { p.pos = (p.pos - 5 + 28) % 28; } },
+        { name: "🚀 Rocket บุก!", action: p => { let r = players.reduce((pr, cu) => (pr.coins > cu.coins)? pr : cu); r.coins = Math.floor(r.coins * 0.8); }},
+        { name: "🔄 สลับโชคชะตา", action: p => { let o = players.filter(x => x.id !== p.id); let t = o[Math.floor(Math.random()*o.length)]; let tmp = p.pos; p.pos = t.pos; t.pos = tmp; }},
+        { name: "💥 Poké Ball แตก!", target: true, action: (p, t) => { t.ballBroken = true; } },
+        { name: "🌌 Arceus Reset", action: p => { players.forEach(pl => pl.pos = 0); } }
+      ];
+
+      function drawCard(p) { p.cards.push({...cardPool[Math.floor(Math.random()*cardPool.length)]}); }
+
+      const players = [
+        { id: 1, name: "PLAYER 1", pos: 0, coins: 20, wins: 0, balls: { p: 10, g: 3, u: 1, m: 0 }, pkm: [], cards: [], ballBroken: false, img: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png" },
+        { id: 2, name: "PLAYER 2", pos: 0, coins: 20, wins: 0, balls: { p: 10, g: 3, u: 1, m: 0 }, pkm: [], cards: [], ballBroken: false, img: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/4.png" },
+        { id: 3, name: "PLAYER 3", pos: 0, coins: 20, wins: 0, balls: { p: 10, g: 3, u: 1, m: 0 }, pkm: [], cards: [], ballBroken: false, img: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png" },
+        { id: 4, name: "PLAYER 4", pos: 0, coins: 20, wins: 0, balls: { p: 10, g: 3, u: 1, m: 0 }, pkm: [], cards: [], ballBroken: false, img: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/7.png" }
+      ];
+
+      let currentTurn = 0;
+
+      async function init() {
+        tileData.forEach((t, i) => {
+          const d = document.createElement("div"); const pos = getGridPos(i);
+          d.className = `tile ${t.type}`; d.style.gridRow = pos.r; d.style.gridColumn = pos.c;
+          d.innerHTML = `<span>${t.name}</span><div id="pcs-${i}" style="display:flex; position:absolute; bottom:5px;"></div>`;
+          document.getElementById("board").appendChild(d);
+        });
+        for (let p of players) {
+          const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${Math.floor(Math.random()*151)+1}`); const data = await res.json();
+          p.pkm.push({ name: data.name, img: data.sprites.front_default, pwr: 20, type: data.types[0].type.name });
+          for(let j=0; j<3; j++) drawCard(p);
+        }
+        updateUI();
+      }
+
+      function getGridPos(i) { if (i < 8) return { r: 1, c: i + 1 }; if (i < 14) return { r: i - 6, c: 8 }; if (i < 22) return { r: 8, c: 22 - i }; return { r: 29 - i, c: 1 }; }
+
+      function updateUI() {
+        // หาคนนำ (Coins + ชนะ*10 เป็นคะแนนตัดสิน)
+        let leader = players[0];
+        players.forEach(p => { if((p.coins + p.wins*10) > (leader.coins + leader.wins*10)) leader = p; });
+
+        tileData.forEach((_, i) => document.getElementById(`pcs-${i}`).innerHTML = "");
+        players.forEach(p => {
+          const img = document.createElement("img"); img.src = p.img; img.className = "piece";
+          document.getElementById(`pcs-${p.pos}`).appendChild(img);
+
+          // เช็คเงื่อนไขชนะ
+          if(p.coins >= 200 || p.wins >= 20) {
+             openModal(`<h1>🎊 ผู้ชนะคือ ${p.name}! 🎊</h1><p>${p.coins >= 200 ? "รวยทะลุ 200 Coins!" : "ชนะการต่อสู้ครบ 20 ครั้ง!"}</p><button class="btn-modal" onclick="location.reload()">เริ่มใหม่</button>`);
+             document.getElementById("roll-btn").disabled = true;
+          }
+        });
+
+        document.getElementById("player-status").innerHTML = players.map((p, i) => `
+          <div class="p-box ${i === currentTurn ? 'active' : ''}">
+            ${p.id === leader.id ? '<div class="crown-tag">👑</div>' : ''}
+            <div style="display:flex; align-items:center; gap:10px">
+              <img src="${p.img}" width="40">
+              <div style="flex:1">
+                <div style="font-weight:600">${p.name} <span style="color:#fbbf24">💰${p.coins}</span> ⚔️${p.wins}</div>
+                <div style="font-size:10px; opacity:0.6">BALLS: ${p.balls.p}|${p.balls.g}|${p.balls.u}|${p.balls.m}</div>
+              </div>
+              <div style="display:flex; gap:3px">${p.cards.map(() => '<div style="width:5px; height:5px; background:var(--accent); border-radius:50%"></div>').join('')}</div>
+            </div>
+            <div style="display:flex; gap:2px; margin-top:8px">${p.pkm.map(m => `<img src="${m.img}" width="25" style="background:rgba(255,255,255,0.05); border-radius:5px">`).join('')}</div>
+          </div>`).join("");
+      }
+
+      async function handleTurn() {
+        const p = players[currentTurn]; document.getElementById("roll-btn").disabled = true;
+        const dice = Math.floor(Math.random() * 6) + 1; document.getElementById("dice-visual").innerText = `🎲 ${dice}`;
+        for (let i = 0; i < dice; i++) { p.pos = (p.pos + 1) % 28; updateUI(); await new Promise(r => setTimeout(r, 150)); }
+        const rival = players.find(o => o.id !== p.id && o.pos === p.pos && o.pkm.length > 0);
+        if (rival) startBattle(p, rival); else processTile(p);
+      }
+
+      async function processTile(p) {
+        const tile = tileData[p.pos];
+        if (tile.type === "wild" || tile.type === "legendary") spawnPkm(p, tile.type === "legendary");
+        else if (tile.type === "egg") hatchEggEffect(p);
+        else if (tile.type === "town") openShop(p);
+        else if (tile.type === "gym" || tile.type === "rocket") startBattle(p, { name: tile.name, isNPC: true });
+        else showMenu(p);
+      }
+
+      function startBattle(p1, target) {
+        openModal(`<h2>⚔️ เลือกตัวสู้</h2><div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin:20px 0">${p1.pkm.map((m, i) => `<div onclick="runBattleSequence(${i}, ${JSON.stringify(target).replace(/"/g, '&quot;')})" style="background:rgba(255,255,255,0.05); padding:10px; border-radius:15px; cursor:pointer"><img src="${m.img}" width="70"><div style="color:#fbbf24">PWR: ${m.pwr}</div></div>`).join("")}</div><button class="btn-modal btn-secondary" onclick="showMenu(players[currentTurn])">ยกเลิก</button>`);
+      }
+
+      window.runBattleSequence = async (idx, target) => {
+        const p1 = players[currentTurn]; const m1 = p1.pkm[idx]; let m2;
+        if(target.isNPC) {
+          const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${Math.floor(Math.random()*151)+1}`); const d = await res.json();
+          m2 = { name: d.name, img: d.sprites.front_default, pwr: 25 + Math.floor(Math.random()*15), type: d.types[0].type.name };
+          startRealBattle(m1, m2);
+        } else {
+          openModal(`<h2>⚔️ PvP Battle!</h2><p>${target.name} เลือกตัวรับ:</p><div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin:20px 0">${target.pkm.map((m, i) => `<div onclick="startRealBattle(${JSON.stringify(m1).replace(/"/g, '&quot;')}, ${JSON.stringify(m).replace(/"/g, '&quot;')}, true)" style="background:rgba(255,255,255,0.05); padding:10px; border-radius:15px; cursor:pointer"><img src="${m.img}" width="70"><div>PWR: ${m.pwr}</div></div>`).join("")}</div>`);
+        }
+      }
+
+      window.startRealBattle = async (m1, m2, isPvP = false) => {
+        let hp1 = 100, hp2 = 100; window.skipBattleAnim = false;
+        const mult1 = typeChart[m1.type]?.[m2.type] || 1; const mult2 = typeChart[m2.type]?.[m1.type] || 1;
+        openModal(`<div id="battle-box"><div style="display:flex; justify-content:space-around; align-items:flex-end; height:180px"><div><div class="hp-bar"><div id="hp1" class="hp-fill"></div></div><img src="${m1.img}" width="100"></div><div style="color:red; font-weight:bold; font-size:24px; margin-bottom:40px">VS</div><div><div class="hp-bar"><div id="hp2" class="hp-fill"></div></div><img src="${m2.img}" width="100"></div></div><div id="b-msg" class="battle-msg">เริ่มสู้!</div><button class="btn-modal btn-secondary" onclick="window.skipBattleAnim = true">⏭️ สคิป</button></div>`);
+        while(hp1 > 0 && hp2 > 0) {
+          if(window.skipBattleAnim) { (m1.pwr * mult1) >= (m2.pwr * mult2) ? hp2 = 0 : hp1 = 0; break; }
+          await new Promise(r => setTimeout(r, 600)); hp2 = Math.max(0, hp2 - Math.floor(m1.pwr * (0.8+Math.random()*0.4) * mult1));
+          document.getElementById("hp2").style.width = hp2 + "%"; if(hp2 <= 0) break;
+          await new Promise(r => setTimeout(r, 600)); hp1 = Math.max(0, hp1 - Math.floor(m2.pwr * (0.8+Math.random()*0.4) * mult2));
+          document.getElementById("hp1").style.width = hp1 + "%";
+        }
+        if(hp1 > 0) { players[currentTurn].coins += 20; players[currentTurn].wins += 1; }
+        document.getElementById("b-msg").innerText = hp1 > 0 ? "🏆 ชนะ!" : "💀 แพ้...";
+        await new Promise(r => setTimeout(r, 800)); showMenu(players[currentTurn]); updateUI();
+      }
+
+      function hatchEggEffect(p) {
+        openModal(`<div class="egg-container"><img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/rare-candy.png" style="filter: hue-rotate(150deg); width:100px;" class="egg-img egg-shake" id="egg-target"><h2>พบไข่!</h2><button class="btn-modal btn-secondary" onclick="skipHatch()">⏭️ ฟัก</button></div>`);
+        window.finalizeHatch = async () => {
+          const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${Math.floor(Math.random()*800)+1}`); const d = await res.json();
+          p.pkm.push({ name: d.name, img: d.sprites.front_default, pwr: 20, type: d.types[0].type.name });
+          openModal(`<h2>ได้ ${d.name.toUpperCase()}!</h2><img src="${d.sprites.front_default}" width="150"><button class="btn-modal" onclick="showMenu(players[currentTurn])">ตกลง</button>`); updateUI();
+        }; window.skipHatch = () => window.finalizeHatch();
+      }
+
+      async function spawnPkm(p, isLeg) {
+        const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${Math.floor(Math.random()*800)+1}`); const d = await res.json();
+        const pwr = isLeg ? 50 : 20 + Math.floor(Math.random()*15); const t = d.types[0].type.name;
+        openModal(`<h2>พบโปเกม่อนป่า!</h2><div class="type-tag type-${t}">${t}</div><img src="${d.sprites.front_default}" width="150"><div style="display:grid; grid-template-columns:1fr 1fr; gap:10px"><button class="btn-modal" onclick="catchLogic('${d.name}','${d.sprites.front_default}',0.4,'p',${pwr},'${t}')">⚽ Poke</button><button class="btn-modal" onclick="catchLogic('${d.name}','${d.sprites.front_default}',0.7,'g',${pwr},'${t}')">🔵 Great</button><button class="btn-modal" onclick="catchLogic('${d.name}','${d.sprites.front_default}',0.9,'u',${pwr},'${t}')">🟡 Ultra</button><button class="btn-modal btn-danger" onclick="catchLogic('${d.name}','${d.sprites.front_default}',1.0,'m',${pwr},'${t}')">🔴 Master</button></div><button class="btn-modal btn-secondary" onclick="showMenu(players[currentTurn])">หนี</button>`);
+      }
+
+      window.catchLogic = async (n, i, r, b, pwr, t) => {
+        const p = players[currentTurn];
+        if(p.balls[b] <= 0) return alert("บอลหมด!");
+        p.balls[b]--;
+
+        // เช็คเงื่อนไขบอลแตก (การ์ดแกล้ง)
+        let fr = p.ballBroken ? 0 : r;
+        p.ballBroken = false;
+
+        // --- ส่วนที่แก้ไข: เพิ่ม Animation ลุ้นจับ ---
+        openModal(`
+          <div class="egg-container">
+            <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png" 
+                 class="egg-shake" style="width:100px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.5))">
+            <h2 style="margin-top:20px; letter-spacing: 2px;">กำลังจับ...</h2>
+            <div style="font-size:12px; opacity:0.5;">(ลุ้นขยับ 3 ครั้ง)</div>
+          </div>
+        `);
+
+        // รอ 2.5 วินาทีเพื่อให้เห็น Ball Shake ชัดๆ เหมือนในเกม
+        setTimeout(() => {
+          if(Math.random() < fr) {
+            p.pkm.push({ name: n, img: i, pwr: pwr, type: t });
+            openModal(`
+              <h1 style="color:var(--success)">สำเร็จ! ✨</h1>
+              <img src="${i}" width="150" style="background:rgba(255,255,255,0.1); border-radius:50%; padding:10px;">
+              <h3>ได้ ${n.toUpperCase()} เข้าทีม</h3>
+              <button class="btn-modal" onclick="showMenu(players[currentTurn])">ตกลง</button>
+            `);
+          } else {
+            openModal(`
+              <h1 style="color:var(--danger)">พลาด! 💨</h1>
+              <p>${n.toUpperCase()} หนีไปได้...</p>
+              <button class="btn-modal" onclick="showMenu(players[currentTurn])">เสียใจด้วย</button>
+            `);
+          }
+          updateUI();
+        }, 2500); // ปรับเวลาให้พอดีกับการลุ้น
+      }
+
+      function showMenu(p) { openModal(`<h2>กระเป๋า ${p.name}</h2><div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:15px 0">${p.cards.map((c, i) => `<button class="btn-modal" style="width:auto; padding:8px 15px" onclick="useCard(${i})">${c.name}</button>`).join('')}</div><button class="btn-modal btn-secondary" style="background:#10b981" onclick="nextTurn()">✅ จบเทิร์น</button>`); }
+      window.useCard = (idx) => { const p = players[currentTurn]; const c = p.cards[idx]; if(c.target) { openModal(`<h2>เลือกเป้าหมาย</h2>${players.filter(x => x.id !== p.id).map(t => `<button class="btn-modal" onclick="applyCard(${idx}, ${t.id})">${t.name}</button>`).join('')}`); } else { c.action(p); p.cards.splice(idx, 1); updateUI(); showMenu(p); } }
+      window.applyCard = (idx, tid) => { const p = players[currentTurn]; p.cards[idx].action(p, players.find(x => x.id === tid)); p.cards.splice(idx, 1); updateUI(); showMenu(p); }
+      function nextTurn() { drawCard(players[currentTurn]); document.getElementById("overlay").style.display = "none"; document.getElementById("roll-btn").disabled = false; currentTurn = (currentTurn + 1) % 4; updateUI(); }
+      function openModal(html) { document.getElementById("modal").innerHTML = html; document.getElementById("overlay").style.display = "flex"; }
+      async function openShop(p) { openModal(`<h2>🏪 Mart (💰${p.coins})</h2><button class="btn-modal" onclick="buy(2,'p')">Poke Ball (2💰)</button><button class="btn-modal" onclick="buy(5,'g')">Great Ball (5💰)</button><button class="btn-modal" onclick="buy(10,'u')">Ultra Ball (10💰)</button><button class="btn-modal btn-secondary" onclick="showMenu(players[currentTurn])">ออก</button>`); }
+      window.buy = (c, t) => { if(players[currentTurn].coins >= c) { players[currentTurn].coins -= c; players[currentTurn].balls[t]++; openShop(players[currentTurn]); updateUI(); } }
+      init();
+    </script>
+  </body>
+</html>

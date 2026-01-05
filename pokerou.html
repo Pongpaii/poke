@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>PokeRouge Clone - Endless Battle</title>
+    <style>
+        body { background: #222; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: 'Courier New', Courier, monospace; color: white; }
+        #game-container { width: 480px; background: #fff; border: 8px solid #555; image-rendering: pixelated; color: #333; }
+        #battle-screen { height: 240px; background: url('https://play.pokemonshowdown.com/fx/bg-forest.png'); background-size: cover; position: relative; overflow: hidden; }
+        .pokemon { position: absolute; width: 120px; text-align: center; transition: all 0.5s; }
+        #enemy-sprite-container { top: 20px; right: 40px; }
+        #player-sprite-container { bottom: 40px; left: 40px; }
+        .pokemon img { width: 100px; }
+        .status-box { background: rgba(255,255,255,0.8); border: 2px solid #333; padding: 5px; border-radius: 5px; width: 140px; position: absolute; }
+        #enemy-status { top: 20px; left: 20px; }
+        #player-status { bottom: 80px; right: 20px; }
+        .hp-bar { height: 8px; background: #ddd; border: 1px solid #000; margin-top: 5px; }
+        .hp-fill { height: 100%; background: #4CAF50; transition: width 0.5s; }
+        #ui-area { height: 120px; background: #f8f8f8; display: flex; border-top: 4px solid #333; }
+        #msg-box { flex: 2; padding: 15px; font-size: 16px; border-right: 4px solid #333; display: flex; align-items: center; }
+        #menu { flex: 1; display: grid; grid-template-columns: 1fr; }
+        button { border: none; background: #fff; font-family: inherit; font-size: 16px; cursor: pointer; border: 1px solid #eee; }
+        button:hover { background: #ddd; }
+        #win-count { margin-bottom: 10px; font-size: 20px; color: #FFD700; }
+    </style>
+</head>
+<body>
+
+<div id="win-count">ชนะติดต่อกัน: 0</div>
+
+<div id="game-container">
+    <div id="battle-screen">
+        <div id="enemy-status" class="status-box">
+            <div id="enemy-name" style="font-weight: bold; text-transform: uppercase;">ศัตรู</div>
+            <div class="hp-bar"><div id="enemy-hp" class="hp-fill" style="width: 100%;"></div></div>
+        </div>
+        <div id="enemy-sprite-container" class="pokemon">
+            <img id="enemy-img" src="">
+        </div>
+
+        <div id="player-status" class="status-box">
+            <div style="font-weight: bold;">BLASTOISE</div>
+            <div class="hp-bar"><div id="player-hp" class="hp-fill" style="width: 100%;"></div></div>
+        </div>
+        <div id="player-sprite-container" class="pokemon">
+            <img id="player-img" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/back/9.gif">
+        </div>
+    </div>
+
+    <div id="ui-area">
+        <div id="msg-box">เตรียมตัวต่อสู้!</div>
+        <div id="menu">
+            <button id="atk-btn" onclick="attack()">โจมตี!</button>
+            <button id="next-btn" onclick="nextWave()" style="display:none; background: #4CAF50; color: white;">ไปต่อ!</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // รายชื่อ ID โปเกมอนที่อยากให้สุ่ม (Gen 1-5 ที่มีภาพเคลื่อนไหว)
+    const pokemonPool = [
+        { id: 6, name: "Charizard" }, { id: 3, name: "Venusaur" }, { id: 25, name: "Pikachu" },
+        { id: 130, name: "Gyarados" }, { id: 143, name: "Snorlax" }, { id: 150, name: "Mewtwo" },
+        { id: 384, name: "Rayquaza" }, { id: 448, name: "Lucario" }, { id: 635, name: "Hydreigon" }
+    ];
+
+    let player = { hp: 100, maxHp: 100 };
+    let enemy = { hp: 100, maxHp: 100, name: "" };
+    let wins = 0;
+    let isWaiting = false;
+
+    function initEnemy() {
+        const randomPoke = pokemonPool[Math.floor(Math.random() * pokemonPool.length)];
+        enemy.name = randomPoke.name;
+        enemy.hp = 100;
+        
+        document.getElementById('enemy-name').innerText = enemy.name;
+        document.getElementById('enemy-img').src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/${randomPoke.id}.gif`;
+        document.getElementById('enemy-hp').style.width = "100%";
+        document.getElementById('atk-btn').style.display = "block";
+        document.getElementById('next-btn').style.display = "none";
+        document.getElementById('msg-box').innerText = `ป่าช้าสั่นคลอน! ${enemy.name} ปรากฏตัว!`;
+    }
+
+    function updateUI() {
+        document.getElementById('player-hp').style.width = (player.hp / player.maxHp * 100) + "%";
+        document.getElementById('enemy-hp').style.width = (enemy.hp / enemy.maxHp * 100) + "%";
+        document.getElementById('win-count').innerText = `ชนะติดต่อกัน: ${wins}`;
+    }
+
+    function attack() {
+        if (isWaiting || enemy.hp <= 0) return;
+        isWaiting = true;
+
+        // Player Turn
+        let dmg = 20 + Math.floor(Math.random() * 15);
+        enemy.hp -= dmg;
+        document.getElementById('msg-box').innerText = `Blastoise โจมตีใส่ ${enemy.name} อย่างรุนแรง! (-${dmg})`;
+        updateUI();
+
+        if (enemy.hp <= 0) {
+            enemy.hp = 0;
+            updateUI();
+            wins++;
+            document.getElementById('msg-box').innerText = `${enemy.name} สลบไปแล้ว! คุณได้รับชัยชนะ!`;
+            document.getElementById('atk-btn').style.display = "none";
+            document.getElementById('next-btn').style.display = "block";
+            isWaiting = false;
+            return;
+        }
+
+        // Enemy Turn
+        setTimeout(() => {
+            let eDmg = 10 + Math.floor(Math.random() * 10) + (wins * 2); // ยิ่งชนะเยอะ ศัตรูยิ่งแรง
+            player.hp -= eDmg;
+            document.getElementById('msg-box').innerText = `${enemy.name} โจมตีคืน! คุณเสีย HP ${eDmg}`;
+            updateUI();
+
+            if (player.hp <= 0) {
+                document.getElementById('msg-box').innerText = "Game Over! คุณพ่ายแพ้...";
+                document.getElementById('atk-btn').disabled = true;
+            }
+            isWaiting = false;
+        }, 1000);
+    }
+
+    function nextWave() {
+        // Heal Player
+        player.hp = player.maxHp;
+        updateUI();
+        // สุ่มตัวใหม่
+        initEnemy();
+    }
+
+    // เริ่มเกมครั้งแรก
+    initEnemy();
+</script>
+
+</body>
+</html>

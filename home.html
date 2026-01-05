@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>Talingchan Battle Sim</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <div id="ai-area" class="player-area">
+            <div class="stats">AI Life: <span id="ai-life">6</span></div>
+            <div id="ai-field" class="field"></div>
+            <div id="ai-hand" class="hand hidden"></div>
+        </div>
+
+        <div id="battle-log">ศึกตลิ่งชันเริ่มแล้ว!</div>
+
+        <div id="player-area" class="player-area">
+            <div id="player-field" class="field"></div>
+            <div class="stats">
+                Your Life: <span id="player-life">6</span> | 
+                Deck: <span id="deck-count">50</span>
+            </div>
+        </div>
+
+        <div id="bottom-bar">
+            <div id="controls">
+                <button onclick="drawPhase()">Draw Phase</button>
+                <button id="btn-battle" onclick="battlePhase()" disabled>Battle Phase</button>
+                <button onclick="aiTurn()">End Turn</button>
+            </div>
+            <div id="player-hand" class="hand"></div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CARTI LYRICS QUIZ</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Inter:wght@400;900&display=swap');
+
+        :root {
+            --opium-red: #8b0000;
+            --dark-grey: #111;
+        }
+
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-box {
+            width: 90%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        .vamp-title {
+            font-family: 'UnifrakturMaguntia', cursive;
+            font-size: 3.5rem;
+            color: var(--opium-red);
+            margin-bottom: 0;
+            text-transform: lowercase;
+        }
+
+        .track-info {
+            font-size: 0.7rem;
+            letter-spacing: 5px;
+            color: #444;
+            margin-bottom: 40px;
+        }
+
+        .lyric-box {
+            font-size: 1.4rem;
+            font-weight: 900;
+            line-height: 1.4;
+            margin-bottom: 40px;
+            min-height: 100px;
+            font-style: italic;
+        }
+
+        .lyric-box span {
+            color: var(--opium-red);
+            text-decoration: underline;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        button {
+            background: transparent;
+            border: 1px solid #333;
+            color: #fff;
+            padding: 20px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+
+        button:hover {
+            background: #fff;
+            color: #000;
+            border-color: #fff;
+        }
+
+        .correct { background: var(--opium-red) !important; border-color: var(--opium-red) !important; color: white !important; }
+        .wrong { background: #222 !important; border-color: #222 !important; color: #555 !important; }
+
+        .score-board {
+            margin-top: 30px;
+            font-size: 0.8rem;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-box">
+    <div class="vamp-title">vampire quiz</div>
+    <div id="track-info" class="track-info">ALBUM: DIE LIT</div>
+    
+    <div id="lyric-box" class="lyric-box">
+        "I'm on the X, I'm on the Codeine..." <br><span>[ ? ]</span>
+    </div>
+
+    <div id="options" class="options-grid">
+        </div>
+
+    <div class="score-board">
+        STAGE: <span id="current-q">1</span>/10 | SCORE: <span id="score">0</span>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        {
+            album: "WHOLE LOTTA RED",
+            lyrics: "I'm on the X, I'm on the Codeine...",
+            missing: "I'm on the Lean 4 Real",
+            answer: "I feel like God",
+            others: ["I feel like Uzi", "I'm in the trap", "I'm on the way"]
+        },
+        {
+            album: "PLAYBOI CARTI",
+            lyrics: "In New York I Milly Rock...",
+            answer: "Hide it in my sock",
+            others: ["Selling all the rock", "Runnin' from the cop", "Stayin' at the top"]
+        },
+        {
+            album: "DIE LIT",
+            lyrics: "Bought a crib for my mama...",
+            answer: "Off that mumbling shit",
+            others: ["In the middle of the pit", "Now I'm feeling lit", "Never gonna quit"]
+        },
+        {
+            album: "I AM MUSIC",
+            lyrics: "Put 'em on a news, yeah...",
+            answer: "Put 'em on a magazine",
+            others: ["Put 'em in a grave", "Put 'em on a stage", "Put 'em in a cage"]
+        },
+        {
+            album: "WHOLE LOTTA RED",
+            lyrics: "Ever since my brother died...",
+            answer: "I've been thinkin' 'bout homicide",
+            others: ["I've been cryin' every night", "I've been livin' in the light", "I've been feeling like a kite"]
+        },
+        {
+            album: "DIE LIT",
+            lyrics: "Pull up, pull up, pull up...",
+            answer: "Everything foreign",
+            others: ["Everything boring", "Early in the morning", "Stop that snoring"]
+        },
+        {
+            album: "I AM MUSIC (H00DBYAIR)",
+            lyrics: "All my friends are dead...",
+            answer: "Leave 'em in the cold",
+            others: ["Push me to the edge", "I'm a rockstar instead", "Put it to my head"]
+        },
+        {
+            album: "WHOLE LOTTA RED (SKY)",
+            lyrics: "I could fall out the sky and I still won't feel nothin'...",
+            answer: "I'm high as fuck",
+            others: ["I'm out of luck", "I'm in a truck", "I'm rich as fuck"]
+        },
+        {
+            album: "BBYBOI / LEAK",
+            lyrics: "They tryna be Cray...",
+            answer: "They tryna be Sheck",
+            others: ["They tryna be Carti", "They tryna be Drake", "They tryna be great"]
+        },
+        {
+            album: "WHOLE LOTTA RED (STOP BREATHING)",
+            lyrics: "Breathin', breathin', bitch, stop breathin'...",
+            answer: "I'm thinkin' 'bout Hennessy",
+            others: ["I'm thinkin' 'bout murder", "I'm thinkin' 'bout you", "I'm thinkin' 'bout lean"]
+        }
+    ];
+
+    let currentIdx = 0;
+    let score = 0;
+
+    function loadQuestion() {
+        const q = questions[currentIdx];
+        document.getElementById('track-info').innerText = `ALBUM: ${q.album}`;
+        document.getElementById('lyric-box').innerHTML = `"${q.lyrics}" <br><span>[ ? ]</span>`;
+        document.getElementById('current-q').innerText = currentIdx + 1;
+
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = '';
+
+        const choices = [q.answer, ...q.others].sort(() => Math.random() - 0.5);
+
+        choices.forEach(choice => {
+            const btn = document.createElement('button');
+            btn.innerText = choice;
+            btn.onclick = () => check(choice, btn);
+            optionsDiv.appendChild(btn);
+        });
+    }
+
+    function check(choice, btn) {
+        const correct = questions[currentIdx].answer;
+        const btns = document.querySelectorAll('button');
+        btns.forEach(b => b.style.pointerEvents = 'none');
+
+        if (choice === correct) {
+            btn.classList.add('correct');
+            score++;
+            document.getElementById('score').innerText = score;
+        } else {
+            btn.classList.add('wrong');
+            btns.forEach(b => { if(b.innerText === correct) b.classList.add('correct'); });
+        }
+
+        setTimeout(() => {
+            currentIdx++;
+            if (currentIdx < questions.length) {
+                loadQuestion();
+            } else {
+                finish();
+            }
+        }, 1500);
+    }
+
+    function finish() {
+        document.getElementById('game-box').innerHTML = `
+            <div class="vamp-title">end of line</div>
+            <div class="lyric-box">FINAL SCORE: ${score}/${questions.length}</div>
+            <button onclick="location.reload()" style="width:100%">REBOOT SYSTEM</button>
+        `;
+    }
+
+    loadQuestion();
+</script>
+
+</body>
+</html>
